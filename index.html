@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>פיצה מספרים - Number Pizza</title>
+    <style>
+        /* ========================================================
+           CSS Variables & Global Reset
+           ======================================================== */
+        :root {
+            --wood-dark: #3E2723;
+            --wood-light: #5D4037;
+            --pizza-crust: #E6A15C;
+            --pizza-crust-dark: #C67B34;
+            --pizza-sauce: #D83121;
+            --pizza-cheese: #F4D03F;
+            --pizza-cheese-light: #F9E79F;
+            --oven-stone: #7F8C8D;
+            --oven-dark: #2C3E50;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: radial-gradient(circle at center, var(--wood-light), var(--wood-dark));
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Wood Texture Background Overlay */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-image: repeating-linear-gradient(90deg, rgba(0,0,0,0.05) 0px, rgba(0,0,0,0.05) 1px, transparent 1px, transparent 20px);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Orientation Warning Overlay */
+        #orientation-warning {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--wood-dark);
+            color: white;
+            z-index: 9999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 20px;
+        }
+        @media (orientation: portrait) {
+            #orientation-warning { display: flex; }
+            #game-container { display: none !important; }
+        }
+
+        /* ========================================================
+           Game Layout
+           ======================================================== */
+        #game-container {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* Top Section: Title & Order Ticket */
+        #top-area {
+            height: 0%;
+            display: flex;
+            justify-content: flex-end;
+            align-items: flex-start;
+            padding-top: 15px;
+            padding-right: 15px;
+            z-index: 10;
+        }
+
+        /* Progress Tracker */
+        #progress-tracker {
+            position: absolute;
+            top: 40px; /* הוזז למטה לכיוון הטאבון */
+            left: 120px; /* הוזז ימינה לכיוון הכותרת */
+            display: flex;
+            flex-direction: row-reverse; /* הופך את הכיוון כך שיתחיל משמאל לימין */
+            gap: 12px;
+            z-index: 20;
+        }
+
+        .progress-icon {
+            width: 55px; /* הוגדל ב-10% נוספים מ-50px */
+            height: 55px; /* הוגדל ב-10% נוספים מ-50px */
+            opacity: 0.3; /* שקיפות 70% */
+            transition: opacity 0.5s ease, transform 0.3s ease;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.5));
+        }
+
+        .progress-icon.completed {
+            opacity: 1; /* אטום לגמרי - הושלם */
+            transform: scale(1.1);
+        }
+
+        /* Game Main Title */
+        #game-main-title {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 60px;
+            font-weight: 900;
+            color: #F4D03F;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            /* קו מתאר אדום דק יותר */
+            text-shadow: 1px 1px 0 #D83121, -1px -1px 0 #D83121, 1px -1px 0 #D83121, -1px 1px 0 #D83121, 0 8px 15px rgba(0,0,0,0.6);
+            z-index: 15;
+            margin: 0;
+            pointer-events: none;
+            letter-spacing: 2px;
+        }
+
+        /* Main Section: Pizza & Oven */
+        #kitchen-area {
+            height: 75%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            perspective: 1000px;
+            z-index: 5;
+        }
+
+        /* Bottom Section: Toppings & Button */
+        #bottom-area {
+            height: 25%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.4);
+            border-top: 4px solid var(--wood-dark);
+            padding: 10px;
+            box-shadow: 0 -5px 15px rgba(0,0,0,0.5);
+            z-index: 15;
+            position: relative;
+        }
+
+        /* ========================================================
+           UI Elements
+           ======================================================== */
+        
+        /* Order Ticket */
+        #order-ticket {
+            background-color: #FEF9E7;
+            width: 142px; 
+            min-height: 40px; 
+            height: auto; 
+            padding: 8px 7px 10px; 
+            border-radius: 5px;
+            box-shadow: 3px 5px 10px rgba(0,0,0,0.4);
+            position: absolute;
+            top: 85px; 
+            right: 50px;
+            transform: rotate(2deg);
+            background-image: repeating-linear-gradient(transparent, transparent 19px, #ccc 19px, #ccc 20px);
+            background-position: 0 5px;
+            z-index: 20;
+        }
+
+        #order-title {
+            text-align: center;
+            font-size: 21px; 
+            font-weight: 900;
+            color: #c0392b;
+            margin-bottom: 5px; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-shadow: 1px 1px 0px rgba(255,255,255,0.8);
+            border-bottom: 2px dashed #d5a5a5;
+            padding-bottom: 2px;
+        }
+        
+        #order-ticket::before { /* Corkboard Pin */
+            content: '';
+            position: absolute;
+            top: -7px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 14px; 
+            height: 14px; 
+            background: radial-gradient(circle at 30% 30%, #E74C3C, #C0392B);
+            border-radius: 50%;
+            box-shadow: 2px 4px 4px rgba(0,0,0,0.5), inset -1px -1px 2px rgba(0,0,0,0.3);
+        }
+
+        #order-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0px; 
+            justify-content: flex-start;
+            align-items: center;
+            margin-top: 3px; 
+        }
+
+        .order-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            font-size: 26px; 
+            line-height: 0.8; 
+            font-weight: bold;
+            color: #333;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+            margin-bottom: -19px; /* צפוף ב-10% נוספים */
+        }
+        
+        .order-item:last-child {
+            margin-bottom: 5px; 
+        }
+        
+        .order-item svg, .order-item img {
+            width: 29px; 
+            height: 29px; 
+            margin-right: 8px; 
+            filter: drop-shadow(1px 2px 2px rgba(0,0,0,0.4));
+        }
+
+        .item-feedback {
+            margin-right: 5px;
+            font-size: 20px;
+            width: 20px;
+            text-align: center;
+        }
+
+        /* Pizza Base */
+        #pizza-wrapper {
+            position: absolute;
+            left: 61%; 
+            transform: translateX(-50%);
+            transition: all 1.5s cubic-bezier(0.25, 0.8, 0.25, 1);
+            z-index: 10;
+        }
+
+        #pizza-base {
+            width: 627px; 
+            height: 627px;
+            background-image: url('https://i.postimg.cc/fbnwXVDd/pizza2.png');
+            background-size: contain;
+            background-position: center;
+            background-repeat: no-repeat;
+            filter: drop-shadow(0 15px 25px rgba(0,0,0,0.5)); 
+            position: relative;
+        }
+
+        /* The Oven (Tabun) */
+        #oven {
+            position: absolute;
+            left: 0px; 
+            top: 50%;
+            transform: translateY(-50%);
+            width: 350px;
+            height: 350px;
+            background-image: url('https://i.postimg.cc/3J7Z4JDN/oven2.png'); 
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            background-color: transparent;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: left 0.5s ease-out;
+            z-index: 1;
+        }
+
+        @media (min-width: 800px) {
+            #oven {
+                width: 450px;
+                height: 450px;
+                left: 20px; 
+            }
+        }
+
+        #oven-opening {
+            width: 180px;
+            height: 100px;
+            position: relative;
+            top: 40px; 
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        /* Fire Animation */
+        #fire {
+            width: 120%;
+            height: 70px;
+            background: radial-gradient(ellipse at bottom center, rgba(255, 150, 0, 0.9) 0%, rgba(255, 60, 0, 0.7) 40%, transparent 70%);
+            animation: burn 0.6s infinite alternate;
+            filter: blur(3px);
+            mix-blend-mode: hard-light;
+            transform-origin: bottom center;
+        }
+
+        @keyframes burn {
+            0% { transform: scaleY(0.9) scaleX(0.95); opacity: 0.8; }
+            50% { transform: scaleY(1.1) scaleX(1); opacity: 1; }
+            100% { transform: scaleY(1) scaleX(1.05); opacity: 0.9; }
+        }
+
+        /* Bowls & Toppings */
+        #toppings-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .bowl {
+            width: 76px; 
+            height: 76px; 
+            background: radial-gradient(circle at 30% 30%, #a1887f, #5d4037 60%, #3e2723);
+            border-radius: 50%;
+            box-shadow: inset 0 -10px 20px rgba(0,0,0,0.8), inset 0 5px 10px rgba(255,255,255,0.3), 0 10px 20px rgba(0,0,0,0.6);
+            border: 2px solid #4e342e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .topping {
+            width: 60px; 
+            height: 60px; 
+            cursor: grab;
+            filter: drop-shadow(3px 6px 5px rgba(0,0,0,0.6));
+            transition: transform 0.1s;
+            touch-action: none;
+        }
+
+        .topping:active {
+            cursor: grabbing;
+        }
+
+        /* Dragging State */
+        .topping.dragging {
+            position: fixed;
+            pointer-events: none; 
+            z-index: 1000;
+            transform: translate(-50%, -50%) scale(1.3);
+            filter: drop-shadow(8px 15px 12px rgba(0,0,0,0.6));
+        }
+
+        /* Placed Toppings on Pizza */
+        .placed-topping {
+            position: absolute;
+            width: 60px; 
+            height: 60px; 
+            transform: translate(-50%, -50%); 
+            cursor: grab;
+            filter: drop-shadow(2px 5px 4px rgba(0,0,0,0.5));
+            z-index: 10;
+        }
+
+        /* Puff Animation for removal */
+        .puff-away {
+            animation: puff 0.4s ease-out forwards;
+        }
+        @keyframes puff {
+            0% { transform: scale(1) translate(-50%, -50%); opacity: 1; filter: blur(0); }
+            100% { transform: scale(2) translate(-25%, -25%); opacity: 0; filter: blur(10px); }
+        }
+
+        /* Done Button */
+        #done-btn {
+            background: radial-gradient(circle at 50% 20%, #66bb6a, #43a047 60%, #2e7d32);
+            color: white;
+            font-size: 19px; 
+            padding: 10px 27px; 
+            border: 2px solid #2e7d32;
+            border-radius: 40px;
+            cursor: pointer;
+            box-shadow: 0 7px 0 #1b5e20, 0 13px 18px rgba(0,0,0,0.5), inset 0 3px 4px rgba(255,255,255,0.4);
+            transition: all 0.1s;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-shadow: 1px 2px 3px rgba(0,0,0,0.6);
+            margin: 0 30px 0 0; 
+            position: relative; 
+        }
+        #done-btn:active {
+            transform: translateY(7px);
+            box-shadow: 0 0px 0 #1b5e20, 0 4px 9px rgba(0,0,0,0.5), inset 0 3px 4px rgba(255,255,255,0.4);
+        }
+
+        /* ========================================================
+           Feedback & Animations
+           ======================================================== */
+        #feedback-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            pointer-events: none;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .feedback-icon {
+            font-size: 150px;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            text-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .success-check { color: #2ECC71; }
+        .error-x { color: #E74C3C; }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        @keyframes popOut {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+
+        /* Pizza Baking Animation */
+        .pizza-baking {
+            transform: translateX(calc(-61vw + 195px - 50%)) translateY(40px) scale(0.12) rotateX(75deg) !important;
+            opacity: 0 !important;
+            filter: drop-shadow(0 0 0 rgba(0,0,0,0)) brightness(0.2) !important; 
+            transition: transform 1.2s ease-in, filter 1.2s ease-in, opacity 0.4s ease-in 0.8s !important; 
+        }
+        @media (min-width: 800px) {
+            .pizza-baking {
+                transform: translateX(calc(-61vw + 195px - 50%)) translateY(40px) scale(0.12) rotateX(75deg) !important;
+                opacity: 0 !important;
+                filter: brightness(0.2) !important;
+                transition: transform 1.2s ease-in, filter 1.2s ease-in, opacity 0.4s ease-in 0.8s !important;
+            }
+        }
+
+        /* Pizza entering animation from the Right */
+        .pizza-entering {
+            animation: slideInRight 0.8s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+
+        @keyframes slideInRight {
+            0% { transform: translateX(100vw) scale(1); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+
+        /* Victory Screen */
+        #victory-screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            text-align: center;
+        }
+        #victory-screen h1 {
+            font-size: 80px;
+            color: #FFEB3B;
+            text-shadow: 0 5px 15px rgba(255,235,59,0.5);
+            margin-bottom: 20px;
+            animation: bounce 2s infinite;
+            font-family: 'Comic Sans MS', sans-serif;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-30px); }
+            60% { transform: translateY(-15px); }
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px; height: 20px;
+            background-color: red;
+            top: -20px;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(720deg); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Orientation Warning -->
+    <div id="orientation-warning">
+        <svg width="100" height="100" viewBox="0 0 24 24" fill="white" style="margin-bottom: 20px;">
+            <path d="M16.48 2.52c3.27 1.55 5.61 4.72 5.97 8.48h1.5C23.44 4.84 18.29 0 12 0l-.66.03 3.81 3.81 1.33-1.32zm-6.25-.77c-.59-.59-1.54-.59-2.12 0L1.75 8.11c-.59.59-.59 1.54 0 2.12l12.02 12.02c.59.59 1.54.59 2.12 0l6.36-6.36c.59-.59.59-1.54 0-2.12L10.23 1.75zm4.6 19.46L2.81 9.17l6.36-6.36 12.02 12.02-6.36 6.36zM10 15l1.13-1.13-2.3-2.3h6.05v-1.6h-6.05l2.3-2.3L10 6.54l-4.24 4.23L10 15z"/>
+        </svg>
+        <h1>אנא סובב את המכשיר למצב לרוחב</h1>
+        <p>כדי לשחק בצורה הטובה ביותר, סובב את המסך.</p>
+    </div>
+
+    <div id="game-container">
+        <!-- Progress Tracker -->
+        <div id="progress-tracker">
+            <img src="https://i.postimg.cc/Hn2pTDxX/pizza-with.png" class="progress-icon" id="progress-0">
+            <img src="https://i.postimg.cc/Hn2pTDxX/pizza-with.png" class="progress-icon" id="progress-1">
+            <img src="https://i.postimg.cc/Hn2pTDxX/pizza-with.png" class="progress-icon" id="progress-2">
+        </div>
+
+        <!-- Main Game Title -->
+        <h1 id="game-main-title">פִּיצָה בְּהַזְמָנָה</h1>
+
+        <!-- Top Area: Order -->
+        <div id="top-area">
+            <div id="order-ticket">
+                <div id="order-title">הַזְמָנָה 1</div>
+                <div id="order-list">
+                    <!-- Dynamic Orders go here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Area: Pizza & Oven -->
+        <div id="kitchen-area">
+            <div id="oven">
+                <div id="oven-opening">
+                    <div id="fire"></div>
+                </div>
+            </div>
+            
+            <div id="pizza-wrapper">
+                <div id="pizza-base">
+                    <!-- Placed toppings go here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Area: Ingredients & Controls -->
+        <div id="bottom-area">
+            <div id="toppings-bar">
+                <!-- Dynamic Bowls go here -->
+            </div>
+            <button id="done-btn" onclick="checkAnswer()">הַכְנֵס לַטַאבּוּן</button>
+        </div>
+
+        <!-- Feedback Overlay -->
+        <div id="feedback-overlay">
+            <div id="feedback-icon" class="feedback-icon"></div>
+        </div>
+
+        <!-- Victory Screen -->
+        <div id="victory-screen">
+            <h1>כָּל הַכָּבוֹד!</h1>
+            <button id="done-btn" style="margin:20px 0 0 0; position: relative; left: 0;" onclick="resetGame(true)">לְשַׂחֵק שׁוּב</button>
+        </div>
+    </div>
+
+    <!-- ========================================================
+         JavaScript Game Logic
+         ======================================================== -->
+    <script>
+        // High-fidelity image definitions for toppings
+        const TOPPING_SVGS = {
+            green_olive: `<img src="https://i.postimg.cc/J0cYDp3j/green-olive.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">`,
+            black_olive: `<img src="https://i.postimg.cc/9M9nVmrL/black-olive.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">`,
+            corn: `<img src="https://i.postimg.cc/X7Bpbt8F/corn2.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">`,
+            mushroom: `<img src="https://i.postimg.cc/C5V6x38q/mushroom.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">`,
+            onion: `<img src="https://i.postimg.cc/qRK50JN4/onion.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">`,
+            tomato: `<img src="https://i.postimg.cc/4yb27Wvc/tomato.png" style="width:100%; height:100%; object-fit:contain; pointer-events:none;" draggable="false">` 
+        };
+
+        const TOPPING_TYPES = Object.keys(TOPPING_SVGS);
+
+        // Audio Context (Synthesized Sounds)
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const actx = new AudioContext();
+
+        function playSound(type) {
+            if (actx.state === 'suspended') actx.resume();
+            const osc = actx.createOscillator();
+            const gain = actx.createGain();
+            osc.connect(gain);
+            gain.connect(actx.destination);
+
+            const now = actx.currentTime;
+            
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now); 
+                osc.frequency.setValueAtTime(554.37, now + 0.1); 
+                osc.frequency.setValueAtTime(659.25, now + 0.2); 
+                osc.frequency.setValueAtTime(880, now + 0.3); 
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.5, now + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            } 
+            else if (type === 'error') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.4);
+                gain.gain.setValueAtTime(0, now);
+                gain.gain.linearRampToValueAtTime(0.5, now + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+                osc.start(now);
+                osc.stop(now + 0.4);
+            }
+            else if (type === 'pop') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+        }
+
+        // Game State
+        let currentLevel = 0;
+        let currentOrder = [];
+        let isProcessing = false;
+
+        // Init UI Bowls
+        function initBowls() {
+            const bar = document.getElementById('toppings-bar');
+            bar.innerHTML = '';
+            TOPPING_TYPES.forEach(type => {
+                const bowl = document.createElement('div');
+                bowl.className = 'bowl';
+                
+                const topping = document.createElement('div');
+                topping.className = 'topping';
+                topping.dataset.type = type;
+                topping.innerHTML = TOPPING_SVGS[type];
+                
+                topping.addEventListener('pointerdown', handlePointerDown);
+                
+                bowl.appendChild(topping);
+                bar.appendChild(bowl);
+            });
+        }
+
+        // Generate Orders based on Level
+        function generateOrder() {
+            currentOrder = [];
+            let numTypes = 0;
+            let maxQtyPerType = 0;
+
+            if (currentLevel === 0) {
+                numTypes = Math.floor(Math.random() * 2) + 2; 
+                maxQtyPerType = 6;
+            } else if (currentLevel === 1) {
+                numTypes = Math.floor(Math.random() * 2) + 3; 
+                maxQtyPerType = 8;
+            } else {
+                numTypes = Math.floor(Math.random() * 2) + 3; 
+                maxQtyPerType = 12;
+            }
+
+            const shuffledTypes = [...TOPPING_TYPES].sort(() => 0.5 - Math.random());
+            const selectedTypes = shuffledTypes.slice(0, numTypes);
+            
+            let totalOrderQty = 0;
+            const MAX_TOTAL_ORDER = 25; // הגבלה: מקסימום 25 תוספות סה"כ בהזמנה
+
+            selectedTypes.forEach((type, index) => {
+                let qty = 0;
+                let maxAllowed = Math.min(maxQtyPerType, MAX_TOTAL_ORDER - totalOrderQty);
+                
+                // הגבלת הכמות המקסימלית ל-10 חתיכות לכל תוספת בהזמנה
+                let currentMax = Math.min(maxAllowed, 10);
+
+                if (currentLevel > 0 && index === selectedTypes.length - 1 && !currentOrder.some(item => item.qty === 0)) {
+                    // Force a zero if needed in higher levels
+                    qty = 0;
+                } else {
+                    // Minimum 1 unless it's higher levels and we randomly pick 0
+                    let minAllowed = (currentLevel > 0 && Math.random() > 0.7) ? 0 : 1;
+                    if (currentMax < minAllowed) minAllowed = currentMax;
+                    qty = Math.floor(Math.random() * (currentMax - minAllowed + 1)) + minAllowed;
+                }
+
+                totalOrderQty += qty;
+                currentOrder.push({ type, qty });
+            });
+
+            // עדכון דינמי של כותרת ההזמנה עם מספר השלב (החל מ-1)
+            document.getElementById('order-title').innerText = "הַזְמָנָה " + (currentLevel + 1);
+            renderOrderTicket();
+        }
+
+        function renderOrderTicket() {
+            const list = document.getElementById('order-list');
+            list.innerHTML = '';
+            currentOrder.forEach((item, index) => {
+                const el = document.createElement('div');
+                el.className = 'order-item';
+                el.id = `order-item-${index}`;
+                // ללא ה-X, רק מספר ותמונה
+                el.innerHTML = `<span style="margin-left: 8px;">${item.qty}</span> <div>${TOPPING_SVGS[item.type]}</div><span class="item-feedback"></span>`;
+                list.appendChild(el);
+            });
+        }
+
+        // ========================================================
+        // Custom Drag & Drop / Click Logic (Pointer Events)
+        // ========================================================
+        let draggedElement = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+        let isFromPizza = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+
+        // הגדרות מדויקות למרכז הפיצה ולרדיוס המקסימלי
+        const PIZZA_CENTER_X = 44.5; 
+        const PIZZA_CENTER_Y = 50.5; 
+        const MAX_PIZZA_RADIUS = 20; 
+
+        function getValidPizzaPosition() {
+            const pizzaBase = document.getElementById('pizza-base');
+            const placedNodes = Array.from(pizzaBase.querySelectorAll('.placed-topping'));
+            
+            const existingPositions = placedNodes.map(node => {
+                return {
+                    x: parseFloat(node.style.left), 
+                    y: parseFloat(node.style.top)   
+                };
+            });
+
+            // 27 נקודות אידיאליות מסודרות במרכז ובטבעות סביבו 
+            const idealSpots = [];
+            
+            // 1. המרכז בדיוק
+            idealSpots.push({ x: PIZZA_CENTER_X, y: PIZZA_CENTER_Y }); 
+
+            // 2. טבעת ראשונה
+            for (let i = 0; i < 6; i++) {
+                let angle = (i / 6) * Math.PI * 2;
+                idealSpots.push({ x: PIZZA_CENTER_X + 7 * Math.cos(angle), y: PIZZA_CENTER_Y + 7 * Math.sin(angle) });
+            }
+
+            // 3. טבעת שנייה
+            for (let i = 0; i < 10; i++) {
+                let angle = (i / 10) * Math.PI * 2 + (Math.PI / 10); 
+                idealSpots.push({ x: PIZZA_CENTER_X + 13.5 * Math.cos(angle), y: PIZZA_CENTER_Y + 13.5 * Math.sin(angle) });
+            }
+
+            // 4. טבעת שלישית וחיצונית ביותר (רדיוס 20)
+            for (let i = 0; i < 10; i++) {
+                let angle = (i / 10) * Math.PI * 2;
+                idealSpots.push({ x: PIZZA_CENTER_X + MAX_PIZZA_RADIUS * Math.cos(angle), y: PIZZA_CENTER_Y + MAX_PIZZA_RADIUS * Math.sin(angle) });
+            }
+
+            const minDistance = 4.5; 
+
+            // חיפוש הנקודה הפנויה
+            for (let spot of idealSpots) {
+                let overlap = false;
+                for (const pos of existingPositions) {
+                    const dist = Math.sqrt(Math.pow(spot.x - pos.x, 2) + Math.pow(spot.y - pos.y, 2));
+                    if (dist < minDistance) {
+                        overlap = true;
+                        break;
+                    }
+                }
+                if (!overlap) {
+                    return spot;
+                }
+            }
+            
+            // מקרה קצה
+            return { x: PIZZA_CENTER_X + (Math.random() - 0.5) * 5, y: PIZZA_CENTER_Y + (Math.random() - 0.5) * 5 };
+        }
+
+        function handlePointerDown(e) {
+            if (isProcessing) return;
+            e.preventDefault(); 
+            
+            if (actx.state === 'suspended') actx.resume();
+
+            const target = e.currentTarget;
+            isFromPizza = target.classList.contains('placed-topping');
+
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+
+            draggedElement = document.createElement('div');
+            draggedElement.className = 'topping dragging';
+            draggedElement.dataset.type = target.dataset.type;
+            draggedElement.innerHTML = target.innerHTML;
+
+            const rect = target.getBoundingClientRect();
+            dragOffsetX = e.clientX - rect.left - (rect.width/2);
+            dragOffsetY = e.clientY - rect.top - (rect.height/2);
+
+            updateDragPosition(e.clientX, e.clientY);
+            document.body.appendChild(draggedElement);
+
+            if (isFromPizza) {
+                target.style.opacity = '0';
+                draggedElement.dataset.originalId = target.id;
+            } else {
+                playSound('pop');
+            }
+
+            document.addEventListener('pointermove', handlePointerMove);
+            document.addEventListener('pointerup', handlePointerUp);
+        }
+
+        function handlePointerMove(e) {
+            if (!draggedElement) return;
+            updateDragPosition(e.clientX, e.clientY);
+        }
+
+        function updateDragPosition(x, y) {
+            draggedElement.style.left = `${x}px`;
+            draggedElement.style.top = `${y}px`;
+        }
+
+        function handlePointerUp(e) {
+            document.removeEventListener('pointermove', handlePointerMove);
+            document.removeEventListener('pointerup', handlePointerUp);
+
+            if (!draggedElement) return;
+
+            const deltaX = Math.abs(e.clientX - dragStartX);
+            const deltaY = Math.abs(e.clientY - dragStartY);
+            const isClick = deltaX < 5 && deltaY < 5;
+            
+            const pizzaBase = document.getElementById('pizza-base');
+            const currentToppingsCount = pizzaBase.querySelectorAll('.placed-topping').length;
+
+            if (isClick && !isFromPizza) {
+                // חסימה: מקסימום 27 תוספות על הפיצה
+                if (currentToppingsCount >= 27) {
+                    playSound('error');
+                    draggedElement.remove();
+                    draggedElement = null;
+                    return;
+                }
+
+                const pos = getValidPizzaPosition();
+                
+                const newTopping = document.createElement('div');
+                newTopping.className = 'placed-topping';
+                newTopping.id = 'placed_' + Date.now() + Math.random();
+                newTopping.dataset.type = draggedElement.dataset.type;
+                newTopping.innerHTML = draggedElement.innerHTML;
+                newTopping.style.left = `${pos.x}%`;
+                newTopping.style.top = `${pos.y}%`;
+                newTopping.addEventListener('pointerdown', handlePointerDown);
+                pizzaBase.appendChild(newTopping);
+                playSound('pop');
+
+                draggedElement.remove();
+                draggedElement = null;
+                return;
+            }
+
+            if (isClick && isFromPizza) {
+                const originalId = draggedElement.dataset.originalId;
+                const origEl = document.getElementById(originalId);
+                if (origEl) origEl.remove(); 
+                
+                const puff = document.createElement('div');
+                puff.className = 'topping puff-away';
+                puff.innerHTML = draggedElement.innerHTML;
+                puff.style.position = 'fixed';
+                puff.style.left = `${e.clientX}px`;
+                puff.style.top = `${e.clientY}px`;
+                puff.style.pointerEvents = 'none';
+                document.body.appendChild(puff);
+                setTimeout(() => puff.remove(), 400);
+
+                playSound('pop'); 
+
+                draggedElement.remove();
+                draggedElement = null;
+                return;
+            }
+
+            draggedElement.style.pointerEvents = 'none'; 
+            const elementBelow = document.elementFromPoint(e.clientX, e.clientY);
+            const isOverPizza = pizzaBase.contains(elementBelow) || elementBelow === pizzaBase;
+
+            if (isOverPizza) {
+                if (!isFromPizza && currentToppingsCount >= 27) {
+                    playSound('error');
+                    const puff = document.createElement('div');
+                    puff.className = 'topping puff-away';
+                    puff.innerHTML = draggedElement.innerHTML;
+                    puff.style.position = 'fixed';
+                    puff.style.left = `${e.clientX}px`;
+                    puff.style.top = `${e.clientY}px`;
+                    puff.style.pointerEvents = 'none';
+                    document.body.appendChild(puff);
+                    setTimeout(() => puff.remove(), 400);
+
+                    draggedElement.remove();
+                    draggedElement = null;
+                    return;
+                }
+
+                const pizzaRect = pizzaBase.getBoundingClientRect();
+                
+                let posX = ((e.clientX - pizzaRect.left) / pizzaRect.width) * 100;
+                let posY = ((e.clientY - pizzaRect.top) / pizzaRect.height) * 100;
+                
+                const distFromCenter = Math.sqrt(Math.pow(posX - PIZZA_CENTER_X, 2) + Math.pow(posY - PIZZA_CENTER_Y, 2));
+                
+                if (distFromCenter > MAX_PIZZA_RADIUS) { 
+                    const angle = Math.atan2(posY - PIZZA_CENTER_Y, posX - PIZZA_CENTER_X);
+                    posX = PIZZA_CENTER_X + Math.cos(angle) * MAX_PIZZA_RADIUS;
+                    posY = PIZZA_CENTER_Y + Math.sin(angle) * MAX_PIZZA_RADIUS;
+                }
+
+                if (isFromPizza) {
+                    const originalId = draggedElement.dataset.originalId;
+                    const origEl = document.getElementById(originalId);
+                    if (origEl) {
+                        origEl.style.left = `${posX}%`;
+                        origEl.style.top = `${posY}%`;
+                        origEl.style.opacity = '1';
+                    }
+                } else {
+                    const newTopping = document.createElement('div');
+                    newTopping.className = 'placed-topping';
+                    newTopping.id = 'placed_' + Date.now() + Math.random();
+                    newTopping.dataset.type = draggedElement.dataset.type;
+                    newTopping.innerHTML = draggedElement.innerHTML;
+                    newTopping.style.left = `${posX}%`;
+                    newTopping.style.top = `${posY}%`;
+                    newTopping.addEventListener('pointerdown', handlePointerDown);
+                    pizzaBase.appendChild(newTopping);
+                }
+                playSound('pop');
+            } else {
+                if (isFromPizza) {
+                    const originalId = draggedElement.dataset.originalId;
+                    const origEl = document.getElementById(originalId);
+                    if (origEl) origEl.remove();
+                }
+                
+                const puff = document.createElement('div');
+                puff.className = 'topping puff-away';
+                puff.innerHTML = draggedElement.innerHTML;
+                puff.style.position = 'fixed';
+                puff.style.left = `${e.clientX}px`;
+                puff.style.top = `${e.clientY}px`;
+                puff.style.pointerEvents = 'none';
+                document.body.appendChild(puff);
+                setTimeout(() => puff.remove(), 400);
+            }
+
+            draggedElement.remove();
+            draggedElement = null;
+        }
+
+        // ========================================================
+        // Game Logic (Check Answer)
+        // ========================================================
+        function checkAnswer() {
+            if (isProcessing) return;
+            
+            document.querySelectorAll('.item-feedback').forEach(el => el.innerHTML = '');
+
+            const pizzaBase = document.getElementById('pizza-base');
+            const placedNodes = pizzaBase.querySelectorAll('.placed-topping');
+            
+            const actualCounts = {};
+            TOPPING_TYPES.forEach(t => actualCounts[t] = 0);
+            placedNodes.forEach(node => {
+                actualCounts[node.dataset.type]++;
+            });
+
+            let isCorrect = true;
+            
+            currentOrder.forEach((item, index) => {
+                const feedbackSpan = document.querySelector(`#order-item-${index} .item-feedback`);
+                
+                if (actualCounts[item.type] !== item.qty) {
+                    isCorrect = false;
+                    if(feedbackSpan) {
+                        feedbackSpan.innerHTML = '✗';
+                        feedbackSpan.style.color = '#E74C3C';
+                    }
+                } else {
+                    if(feedbackSpan) {
+                        feedbackSpan.innerHTML = '✓';
+                        feedbackSpan.style.color = '#2ECC71';
+                    }
+                }
+                actualCounts[item.type] = -1; 
+            });
+
+            for (let type in actualCounts) {
+                if (actualCounts[type] > 0) {
+                    isCorrect = false; 
+                }
+            }
+
+            showFeedback(isCorrect);
+        }
+
+        function showFeedback(isCorrect) {
+            isProcessing = true;
+            const overlay = document.getElementById('feedback-overlay');
+            const icon = document.getElementById('feedback-icon');
+            
+            overlay.style.display = 'flex';
+            icon.style.animation = 'none'; 
+            void icon.offsetWidth; 
+            
+            if (isCorrect) {
+                playSound('success');
+                icon.innerHTML = '✓';
+                icon.className = 'feedback-icon success-check';
+                icon.style.animation = 'popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+
+                // הפיכת הפיצה במד ההתקדמות לאטומה לפי הסדר
+                const progressIcon = document.getElementById(`progress-${currentLevel}`);
+                if (progressIcon) {
+                    progressIcon.classList.add('completed');
+                }
+
+                setTimeout(() => {
+                    document.getElementById('pizza-wrapper').classList.add('pizza-baking');
+                }, 800);
+
+                setTimeout(() => {
+                    icon.style.animation = 'popOut 0.3s forwards';
+                    currentLevel++;
+                    
+                    if (currentLevel >= 3) {
+                        showVictory();
+                    } else {
+                        nextPizza();
+                    }
+                }, 2500);
+
+            } else {
+                playSound('error');
+                icon.innerHTML = '✗';
+                icon.className = 'feedback-icon error-x';
+                icon.style.animation = 'popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+
+                setTimeout(() => {
+                    icon.style.animation = 'popOut 0.3s forwards';
+                    setTimeout(() => {
+                        overlay.style.display = 'none';
+                        isProcessing = false;
+                    }, 300);
+                }, 1500);
+            }
+        }
+
+        function nextPizza() {
+            const pizzaBase = document.getElementById('pizza-base');
+            const wrapper = document.getElementById('pizza-wrapper');
+            const overlay = document.getElementById('feedback-overlay');
+            
+            pizzaBase.innerHTML = '';
+            
+            wrapper.style.transition = 'none';
+            wrapper.classList.remove('pizza-baking');
+            wrapper.style.transform = 'translateX(100vw) scale(1)';
+
+            void wrapper.offsetWidth; 
+
+            wrapper.style.transition = 'all 1.5s cubic-bezier(0.25, 0.8, 0.25, 1)';
+            wrapper.style.transform = 'translateX(-50%) scale(1)';
+
+            setTimeout(() => {
+                generateOrder();
+                overlay.style.display = 'none';
+                isProcessing = false;
+            }, 1000);
+        }
+
+        // ========================================================
+        // Victory Screen & Confetti
+        // ========================================================
+        function showVictory() {
+            const victoryScreen = document.getElementById('victory-screen');
+            victoryScreen.style.display = 'flex';
+            generateConfetti();
+        }
+
+        function generateConfetti() {
+            const colors = ['#fce18a', '#ff726d', '#b48def', '#f4306d', '#2ECC71', '#3498DB'];
+            for (let i = 0; i < 100; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = Math.random() * 100 + 'vw';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDuration = (Math.random() * 3 + 2) + 's';
+                confetti.style.animationDelay = (Math.random() * 2) + 's';
+                document.getElementById('victory-screen').appendChild(confetti);
+            }
+        }
+
+        function resetGame(fullReset = false) {
+            if (fullReset) {
+                currentLevel = 0;
+                document.getElementById('victory-screen').style.display = 'none';
+                document.querySelectorAll('.confetti').forEach(e => e.remove());
+                
+                // איפוס מד ההתקדמות לתחילת משחק
+                document.querySelectorAll('.progress-icon').forEach(icon => {
+                    icon.classList.remove('completed');
+                });
+            }
+            
+            const pizzaBase = document.getElementById('pizza-base');
+            const wrapper = document.getElementById('pizza-wrapper');
+            
+            pizzaBase.innerHTML = '';
+            wrapper.classList.remove('pizza-baking');
+            wrapper.style.transition = 'none';
+            wrapper.style.transform = 'translateX(-50%) scale(1)';
+
+            setTimeout(() => {
+                wrapper.style.transition = 'all 1.5s cubic-bezier(0.25, 0.8, 0.25, 1)';
+            }, 50);
+
+            generateOrder();
+            isProcessing = false;
+        }
+
+        // Initialize Game
+        initBowls();
+        resetGame(true);
+
+    </script>
+</body>
+</html>
